@@ -1,0 +1,129 @@
+WorkBuddy 本地 API   3.0
+Windows 64 位  /  仅供本机使用
+
+一、第一次使用
+
+1. 双击 WorkBuddy本地API.exe，等右上角显示「本机监听中」。已有有效授权时可以直接使用。
+2. 如需登录或更换账号，点「网页登录」。程序会在系统默认浏览器打开腾讯官方国内站。
+   使用与 WorkBuddy 对应的账号按网页提示完成扫码或其他授权。不要把验证码、授权链接或
+   腾讯账号凭据发给他人。扫码入口和确认步骤由腾讯页面提供。
+3. 授权成功后，面板会自动刷新候选模型，把地址、本地密钥、跟随模型 ID 和已知的上下文
+   预算写入 WorkBuddy 桌面端的自定义模型。无需复制登录链接、粘贴授权码或操作命令行。
+   如果网页过期，点「取消登录」后再点「网页登录」。关闭网页本身不会取消等待。
+4. 在 WorkBuddy 对话的模型选择器里选一次「本地 API · …」。它使用固定的 wb-local。
+   如果没有看到该项，先点面板上的「同步」，再重新打开 WorkBuddy 的模型列表。
+   部分版本会缓存配置，需退出并重新打开 WorkBuddy。工具不会更改原来的默认模型。
+5. 可点「测试模型」发送一条短消息。推理在腾讯服务端进行，测试和正常请求都可能消耗
+   账号额度。面板最小化后服务仍在运行，关闭面板即停止服务。不会添加开机启动项。
+
+二、切换模型和参数
+
+• 点击「当前模型」或按 Ctrl + K，可搜名称或 ID，支持忽略连字符、间隔和大小写。
+  例如输入 ds41 即可匹配 DeepSeek-V4.1-Flash。点击结果或用 ↑ ↓ 和 Enter 确认，
+  Esc 取消。当前模型排在最上面，本次运行中上一个用过的候选模型紧随其后。
+• 初始模型为 deepseek-v4.1-flash。点击「刷新」从官方 CLI 重新读取候选列表。
+  如列表暂缺某个已支持的 ID，可从列表底部手动输入。可用性以登录账号权限为准。
+• 每个模型单独记住思考强度和上下文窗口。参数从下一条请求开始生效，已经在生成的
+  回复继续沿用原配置。使用 wb-local 或兼容旧版的 1 会跟随面板切换。使用具体模型
+  ID 会固定调用该模型，并沿用该模型自己的参数。
+• 选「自动」时让官方 CLI 决定。自动旁显示的是本机 WorkBuddy 配置列出的参考默认值。
+  本机当前 DeepSeek-V4.1-Flash 提供低、高、最高和 300K、600K、1M 预设。
+  切换模型时选项会随本机模型目录更新。目录未列出具体档位时会显示 CLI 通用选项，
+  部分档位可能被模型忽略或拒绝。
+• 窗口还可自定义整数 token 数。1K 为 1,000，1M 为 1,000,000。
+  设置控制 CLI 的上下文预算，实际可用长度受上游上限、系统指令、历史和输出空间影响。
+  本工具不会扩展模型的物理上限。客户端自身也可能提前截断历史。
+
+三、自动同步与密钥
+
+启动、授权成功、切换模型、修改窗口或端口、重置本地密钥时，程序会同步 WorkBuddy
+的自定义模型。在面板点「重置」并确认后，旧密钥会失效。请手动更新其他客户端。
+WorkBuddy 的配置文件为 %USERPROFILE%\.workbuddy\models.json。程序只维护自己的
+wb-local 项，保留其他模型。若发现同名冲突或文件损坏，会停止写入并提示。
+重置时同步失败会尝试回滚至原密钥。若提示目录不存在，请先打开一次 WorkBuddy。
+
+面板使用 Windows 当前用户的数据保护功能保存在 %LOCALAPPDATA%\WBFlashAPI 下的
+client.dpapi。首次修改已有的桌面配置前，会把原文件加密备份到 workbuddy-original.dpapi。
+WorkBuddy 自定义模型配置中的本地密钥为明文，请勿分享 models.json 或运行目录。
+本地密钥仅用于调用本机接口。腾讯账号登录由官方 CLI 的独立 profile 管理，登录该工具
+不会代替 WorkBuddy 桌面端的账号登录。
+
+四、其他客户端和 API
+
+选择 OpenAI 兼容的 Chat Completions。下面是默认端口，改过端口请以面板为准。
+
+    Base URL    http://127.0.0.1:18641/v1
+    API Key     在面板的 API Key 行点「复制」
+    模型 ID     wb-local
+
+如果客户端要求完整请求地址，填写 http://127.0.0.1:18641/v1/chat/completions。
+若客户端固定追加 /v1/chat/completions，只填 http://127.0.0.1:18641。
+
+    GET   /health                检查进程是否监听，不检查账号，无需密钥
+    GET   /v1/models             获取候选模型及跟随 ID
+    GET   /v1/status             查看所选模型、两项参数和本次启动以来的请求统计
+    POST  /v1/chat/completions   发送文本对话，支持 JSON 和 SSE
+
+除 /health 外，请求头需要带 Authorization: Bearer <本地密钥>。
+POST 使用 Content-Type: application/json，正文为 UTF-8。最小请求如下。
+
+    {
+      "model": "wb-local",
+      "messages": [{"role": "user", "content": "你好"}]
+    }
+
+可在同一个请求体内加 "reasoning_effort": "low" 和 "context_window": 600000，
+只覆盖本次请求，不修改面板。省略即使用所调模型保存的参数。传 "auto" 可临时恢复自动。
+reasoning_effort 接受 minimal、low、medium、high、xhigh、max 或 auto，实际支持范围
+取决于模型。context_window 接受 32000 到 32000000 之间的整数、"600K"、"1M" 等
+简写以及 "max"、"auto"。最终预算由 CLI 和服务端限制。
+
+stream 设为 true 可接收增量文本，以 data: [DONE] 结束。可设置
+"stream_options": {"include_usage": true} 获取用量。支持 stop 停止词。
+接口返回实际请求的正式模型 ID。上游报告的模型不匹配时会中止。
+
+五、用 Python 调用
+
+运行后在提示处粘贴本地密钥，输入不会回显。
+
+    import getpass, json, urllib.request
+
+    key = getpass.getpass("API Key: ").strip()
+    data = {"model": "wb-local",
+            "messages": [{"role": "user", "content": "你好"}]}
+    req = urllib.request.Request(
+        "http://127.0.0.1:18641/v1/chat/completions",
+        data=json.dumps(data).encode(),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with client.open(req, timeout=260) as res:
+        print(json.load(res)["choices"][0]["message"]["content"])
+
+六、限制与排查
+
+仅支持纯文本聊天。支持 system、developer、user、assistant 消息及 text 内容块。
+每次请求独立，客户端需重传历史。程序将角色和消息按顺序序列化给 CLI，CLI 的系统
+指令也会影响结果。思考强度用于控制推理参数，接口只返回正常回答。
+不支持图片、工具、强制 JSON 输出、Responses API 或多个候选回复。若 WorkBuddy
+当前模式带有工具，请改用纯文本对话。temperature、top_p、max_tokens 等参数不会
+直接控制上游。最多同时处理 2 个请求，每次最多 512 条消息、12 MiB，超时 240 秒。
+仅绑定 127.0.0.1，不开放网页跨域访问。
+
+    401 invalid_api_key     检查密钥，必要时在面板点「同步」后重启 WorkBuddy
+    503 login_required      点「网页登录」并完成网页授权
+    503 model_unavailable   刷新列表并检查账号对该模型的权限
+    503 quota_exceeded      检查账号可用额度
+    429 busy                已有两条请求正在执行，稍后再试
+    502 model_mismatch      上游报告另一模型，已中止
+
+运行环境为 64 位 Windows、.NET Framework 4.8、Node.js 20 或更高版本。
+程序优先使用系统或 WorkBuddy 自带的 Node.js，内含腾讯 CLI 2.191.3。
+首次运行将组件解压到 %LOCALAPPDATA%\WBFlashAPI。模型 ID 存在 model.txt，
+各模型参数保存在 preferences.json。应用不主动保存对话正文，CLI 已配置为不保留
+会话并关闭自动记忆。profile 目录可能含账号数据和诊断日志，请妥善保管。
+本程序是独立的本地适配工具，调用受腾讯服务规则、模型权限和额度限制。
+
+腾讯官方参考
+https://www.codebuddy.cn/docs/cli/cli-reference
+https://www.codebuddy.cn/docs/cli/sdk-typescript
+https://www.codebuddy.cn/docs/cli/env-vars
